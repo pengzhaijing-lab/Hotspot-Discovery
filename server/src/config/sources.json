@@ -1,0 +1,10 @@
+{
+  "rssSources": [
+    "https://hnrss.org/frontpage",
+    "https://techcrunch.com/feed/",
+    "https://feeds.arstechnica.com/arstechnica/index",
+    "https://www.wired.com/feed/rss",
+    "https://feeds.npr.org/1001/rss.xml",
+    "https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss01&id=100003114"
+  ]
+}
