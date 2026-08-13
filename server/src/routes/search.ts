@@ -90,7 +90,7 @@ router.post('/', async (req: Request, res: Response) => {
       const hasBingKey = !!process.env.BING_SEARCH_API_KEY;
       const tip = hasBingKey
         ? '请尝试其他关键词'
-        : '当前仅使用 RSS 源（TechCrunch/Ars/Wired/NPR/HNRSS/CNBC），覆盖科技和综合新闻。配置 BING_SEARCH_API_KEY 后可搜索任意主题';
+        : '当前使用 cn.bing.com + GitHub + 6个RSS源（TechCrunch/Ars/Wired/NPR/CNBC/HNRSS）。Reddit 在当前网络可能不可达。配置 BING_SEARCH_API_KEY 后可搜索任意主题';
       sendSSE(res, 'error', { error: `未找到与"${topic}"相关的搜索结果。${tip}`, stage: 'search' });
       res.end();
       return;

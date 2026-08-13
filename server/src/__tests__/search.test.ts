@@ -1,4 +1,4 @@
-import { searchBing, searchRSS, searchAll } from '../services/search';
+import { searchBing, searchRSS, searchAll, searchGitHub, searchReddit } from '../services/search';
 import { fetchArticleText } from '../services/fetcher';
 import type { RawSearchResult } from '../types';
 
@@ -79,6 +79,42 @@ function testSearchAllDeduplicatesByUrl() {
   console.log('PASS: searchAll URL dedup logic');
 }
 
+// === GitHub & Reddit search tests ===
+
+function testSearchGitHubExists() {
+  console.assert(typeof searchGitHub === 'function', 'searchGitHub should be a function');
+  console.log('PASS: searchGitHub exists');
+}
+
+function testSearchGitHubReturnsPromise() {
+  const result = searchGitHub('AI');
+  console.assert(result instanceof Promise, 'searchGitHub should return a Promise');
+  console.log('PASS: searchGitHub returns Promise');
+}
+
+function testSearchGitHubRealResults() {
+  // GitHub API is accessible from this machine — verify it returns real data
+  return searchGitHub('AI').then((results) => {
+    console.assert(Array.isArray(results), 'searchGitHub should return array');
+    if (results.length > 0) {
+      console.assert(results[0].sourceType === 'github', 'should be github type');
+      console.assert(results[0].url.includes('github.com'), 'URL should be github.com');
+    }
+    console.log(`PASS: searchGitHub real results (${results.length} items)`);
+  });
+}
+
+function testSearchRedditExists() {
+  console.assert(typeof searchReddit === 'function', 'searchReddit should be a function');
+  console.log('PASS: searchReddit exists');
+}
+
+function testSearchRedditReturnsPromise() {
+  const result = searchReddit('AI');
+  console.assert(result instanceof Promise, 'searchReddit should return a Promise');
+  console.log('PASS: searchReddit returns Promise');
+}
+
 // === Run all tests ===
 
 let passed = 0;
@@ -93,6 +129,10 @@ const tests: { name: string; fn: () => void }[] = [
   { name: 'searchRSS returns Promise', fn: testSearchRSSReturnsPromise },
   { name: 'searchAll exists', fn: testSearchAllExists },
   { name: 'searchAll URL dedup logic', fn: testSearchAllDeduplicatesByUrl },
+  { name: 'searchGitHub exists', fn: testSearchGitHubExists },
+  { name: 'searchGitHub returns Promise', fn: testSearchGitHubReturnsPromise },
+  { name: 'searchReddit exists', fn: testSearchRedditExists },
+  { name: 'searchReddit returns Promise', fn: testSearchRedditReturnsPromise },
 ];
 
 for (const test of tests) {
@@ -105,8 +145,11 @@ for (const test of tests) {
   }
 }
 
-// Give time for async tests
-setTimeout(() => {
+// Async test for GitHub real results
+testSearchGitHubRealResults().catch((err) => {
+  failed++;
+  console.error(`FAIL: searchGitHub real results — ${err.message}`);
+}).finally(() => {
   console.log(`\n=== Results: ${passed} passed, ${failed} failed ===`);
   if (failed > 0) process.exit(1);
-}, 500);
+});

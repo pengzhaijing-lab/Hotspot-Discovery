@@ -133,6 +133,77 @@ export async function searchBingWeb(topic: string): Promise<RawSearchResult[]> {
   return results;
 }
 
+// GitHub Search API — repositories matching topic, sorted by stars
+export async function searchGitHub(topic: string): Promise<RawSearchResult[]> {
+  const results: RawSearchResult[] = [];
+  try {
+    const url = `https://api.github.com/search/repositories?q=${encodeURIComponent(topic)}&sort=stars&order=desc&per_page=10`;
+    const res = await fetch(url, {
+      headers: {
+        'User-Agent': 'HotspotAgent/1.0',
+        'Accept': 'application/vnd.github+json',
+      },
+      signal: AbortSignal.timeout(10000),
+    });
+    if (!res.ok) {
+      console.warn(`GitHub search failed: HTTP ${res.status}`);
+      return results;
+    }
+    const data = await res.json() as any;
+    const items = data.items || [];
+    for (const item of items) {
+      results.push({
+        id: urlToId(item.html_url),
+        title: item.full_name,
+        snippet: item.description || '(无描述)',
+        url: item.html_url,
+        source: 'GitHub',
+        sourceType: 'github',
+        publishedAt: item.created_at,
+      });
+    }
+  } catch (err) {
+    console.warn('GitHub search failed:', err);
+  }
+  return results;
+}
+
+// Reddit search — posts matching topic. May be blocked on some networks.
+export async function searchReddit(topic: string): Promise<RawSearchResult[]> {
+  const results: RawSearchResult[] = [];
+  try {
+    const url = `https://www.reddit.com/search.json?q=${encodeURIComponent(topic)}&limit=10`;
+    const res = await fetch(url, {
+      headers: { 'User-Agent': 'Mozilla/5.0 (compatible; HotspotAgent/1.0)' },
+      signal: AbortSignal.timeout(10000),
+    });
+    if (!res.ok) {
+      console.warn(`Reddit search failed: HTTP ${res.status}`);
+      return results;
+    }
+    const data = await res.json() as any;
+    const children = data.data?.children || [];
+    for (const child of children) {
+      const post = child.data;
+      if (!post) continue;
+      const permalink = post.permalink ? `https://www.reddit.com${post.permalink}` : '';
+      if (!permalink) continue;
+      results.push({
+        id: urlToId(permalink),
+        title: post.title,
+        snippet: (post.selftext || '').substring(0, 300) || `r/${post.subreddit} · ${post.score} 分 · ${post.num_comments} 评论`,
+        url: permalink,
+        source: `Reddit r/${post.subreddit}`,
+        sourceType: 'reddit',
+        publishedAt: post.created_utc ? new Date(post.created_utc * 1000).toISOString() : undefined,
+      });
+    }
+  } catch (err) {
+    console.warn('Reddit search failed:', err);
+  }
+  return results;
+}
+
 export async function searchRSS(): Promise<RawSearchResult[]> {
   const results: RawSearchResult[] = [];
   const rssUrls = sources.rssSources;
@@ -201,13 +272,15 @@ export async function searchRSS(): Promise<RawSearchResult[]> {
 }
 
 export async function searchAll(topic: string): Promise<RawSearchResult[]> {
-  const [bingResults, bingWebResults, rssResults] = await Promise.all([
+  const [bingResults, bingWebResults, githubResults, redditResults, rssResults] = await Promise.all([
     searchBing(topic),
     searchBingWeb(topic),
+    searchGitHub(topic),
+    searchReddit(topic),
     searchRSS(),
   ]);
 
-  // Filter RSS results by topic keywords
+  // Filter RSS results by topic keywords (GitHub/Reddit/Bing already match topic)
   const keywords = topic.toLowerCase().split(/\s+/).filter(k => k.length > 1);
   const filteredRSS = keywords.length > 0
     ? rssResults.filter(r => {
@@ -220,7 +293,7 @@ export async function searchAll(topic: string): Promise<RawSearchResult[]> {
   const seen = new Set<string>();
   const all: RawSearchResult[] = [];
 
-  for (const result of [...bingResults, ...bingWebResults, ...filteredRSS]) {
+  for (const result of [...bingResults, ...bingWebResults, ...githubResults, ...redditResults, ...filteredRSS]) {
     if (!seen.has(result.url)) {
       seen.add(result.url);
       all.push(result);
